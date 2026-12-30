@@ -1,4 +1,5 @@
-# Copy to sdkconfig.local before the first build. Set your API root, including its path.
-# Do not put tokens or credentials here. An empty URL builds an unconfigured device.
-# Example: CONFIG_MYBOT_STUDIO_BASE_URL="https://studio.example.org/api"
-CONFIG_MYBOT_STUDIO_BASE_URL=""
+# Copy to sdkconfig.local before the first build to use Agent Studio in China (CN).
+# Sign in at https://agentstudio.shengwang.cn and pair the device with a bot.
+# For a compatible custom deployment, replace the entire HTTPS API root.
+# Keep credentials out of this file. Leave the value empty to disable pairing.
+CONFIG_MYBOT_STUDIO_BASE_URL="https://agentstudio.shengwang.cn/api"
