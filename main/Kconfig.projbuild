@@ -1,0 +1,9 @@
+menu "MyBot Agent Studio"
+    config MYBOT_STUDIO_BASE_URL
+        string "HTTPS API base URL"
+        default ""
+        help
+            Enter the Agent Studio API root including the path, for example
+            https://studio.example.org/api. Do not include user information,
+            query parameters or fragments. Leave empty for an offline build.
+endmenu

@@ -1,0 +1,14 @@
+menu "Mosaico Agent Studio"
+    config MYBOT_LVGL_UI
+        bool
+        default y
+    config MOSAICO_ROTATE_CCW
+        bool "Rotate camera feed counterclockwise by 90 degrees"
+        default y
+        help
+            The official left-slot camera is mounted sideways.
+    config MOSAICO_JPEG_QUALITY
+        int "JPEG quality"
+        range 30 85
+        default 65
+endmenu

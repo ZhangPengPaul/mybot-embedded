@@ -1,0 +1,4 @@
+# Copy to sdkconfig.local before the first build. Set your API root, including its path.
+# Do not put tokens or credentials here. An empty URL builds an unconfigured device.
+# Example: CONFIG_MYBOT_STUDIO_BASE_URL="https://studio.example.org/api"
+CONFIG_MYBOT_STUDIO_BASE_URL=""

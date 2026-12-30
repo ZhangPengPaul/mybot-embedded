@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MyBot · 桌面伙伴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#39332e;background:radial-gradient(ellipse at 50% 0,#fff8eb 0%,transparent 78%),#eae6df;font-family:-apple-system,"PingFang SC","Microsoft Yahei",sans-serif;min-height:100dvh;display:grid;place-items:center}
+main{padding:36px;display:grid;align-items:center;grid-template-columns:minmax(325px,516px) minmax(280px,372px);gap:clamp(36px,6vw,94px);width:min(1090px,100%)}
+.device{position:relative;isolation:isolate;max-width:516px;margin:auto;padding:12px;border-radius:15%;background:linear-gradient(130deg,#383739 0%,#131116 52%,#343238);border:3px solid #4e4846;box-shadow:0 0 0 1px #1f1c1a,0 0 0 3px #aea69e,0 0 0 4px #e6e0d4,0 10px 0 3px #aea599,0 36px 44px -21px #36251788,inset 0 0 0 2px #151418}
+canvas{display:block;border-radius:12.8%;width:100%;aspect-ratio:1;touch-action:none;user-select:none;background:#16151b;cursor:pointer}
+.brand{display:flex;align-items:center;gap:13px;font-size:14px;font-weight:600;letter-spacing:2px}
+.brand span{width:23px;height:19px;background:#ed9854;border-radius:75% 75% 61% 61%;position:relative}
+.brand span:before,.brand span:after{content:"";width:3px;height:6px;background:#452b1d;border-radius:4px;position:absolute;top:6px;left:6px}
+.brand span:after{left:14px}
+h1{margin:24px 0 16px;font-size:clamp(32px,4vw,46px);font-weight:650;letter-spacing:-.045em}
+p{font-size:16px;line-height:1.75;color:#645d55;margin:0 0 22px}
+button{appearance:none;border:1px solid #c7beb3;background:#f9f6ef91;color:inherit;font:inherit;font-size:14px;cursor:pointer;border-radius:14px;padding:11px 15px;transition:.16s}
+button:hover{background:#fffaf0}button:active{transform:translateY(1px)}button:focus-visible,canvas:focus-visible{outline:3px solid #cc7935;outline-offset:4px}
+button.current{color:white;background:#3b3530;border-color:#3b3530}
+nav{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}
+small{display:block;line-height:1.7;color:#726b65;font-size:13px;margin-top:16px}
+#hint{min-height:5.25em}#key{border-radius:22px;background:#fff8e7;border-color:#dec7ac;margin:6px 0 2px;touch-action:none;user-select:none}
+@media(max-width:780px){main{grid-template-columns:1fr;max-width:535px;padding:28px 22px 36px;gap:38px}.device{width:100%}h1{margin:8px 0 6px}p{margin:8px 0}#hint{min-height:0}.brand{font-size:11px}nav{gap:7px}button{padding:10px 13px}}
+</style>
+<main>
+<section class="device"><canvas aria-label="MyBot 可操作的触摸屏" tabindex="0" width="480" height="480"></canvas></section>
+<section>
+<div class="brand"><span></span> MYBOT · MOSAICO</div>
+<h1 id="title">桌面伙伴</h1>
+<p id="hint" aria-live="polite">点一下伙伴，看看它的回应。</p>
+<nav aria-label="切换模拟场景">
+<button data-go="4">首页</button><button data-go="6">语音</button><button data-go="8">一起看</button>
+<button data-go="9">观察暂缓</button><button data-go="1">配网</button><button data-go="3">绑定</button><button data-go="13">连接中断</button>
+</nav>
+<button id="key">模拟实体 AI 键</button>
+<small>点按或拖动屏幕即可体验。短按 AI 键开始语音或挂断，待机时长按三秒可更换网络。</small>
+<small>离线模拟 · 与固件共用绘制和触摸代码。帆船、声波和配对码均为演示数据，不会启用电脑摄像头或麦克风。</small>
+</section>
+</main>
+<script>
+const data = s=>Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+let api, img, pending=[], t0=performance.now(), next=0;
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false});
+const now=()=>Math.floor(performance.now()-t0+3000);
+const pages=['你好','连接 Wi-Fi','正在连接','配对','桌面伙伴','正在连接','聊一聊','一起看','一起看','观察暂缓','结束对话','连接提示','开启摄像头','连接中断','下次见'];
+const details=['','用手机扫描屏幕上的二维码加入设备热点。这里使用模拟热点，实机会显示自己的热点名称。','正在连接网络。','在 Agent Studio 添加设备，输入屏幕上的六位数字。','轻触伙伴，它会眯起眼睛笑。点「一起看」，让它陪你看一看镜头里的世界。','连接时也可以点红色按钮取消。','说话时，伙伴会张嘴回应。试试静音，再点扬声器调整音量。','相机已开，等待第一条有效的视觉观察。','点一下帆船，伙伴会看向你指的位置。绿色提示表示已收到观察结果。','相机仍在取景，观察暂时不可用。点红色按钮随时结束。','正在关闭本次对话。','连接中遇到问题。','伙伴会让出取景空间，留在画面边上。','轻触返回首页，重新开始一次对话。','本次对话已结束。'];
+const overlays=['','打开前需要单独同意。点「返回」不会开启摄像头。','拖动滑条调节音量或亮度。调整会保留到下一次对话。','更换网络之前，需要先确认。','拖动滑条调整音量。三秒后，滑条会自动收起。'];
+let lastLabel='';
+function refresh(){
+ const p=api.page(),s=api.sheet_type(),label=p+'-'+s;
+ if(lastLabel===label)return;lastLabel=label;
+ document.querySelector('#title').textContent=['','相机授权','设置','更换网络','调节音量'][s]||pages[p];
+ document.querySelector('#hint').textContent=overlays[s]||details[p];
+ document.querySelectorAll('[data-go]').forEach(e=>e.classList.toggle('current',+e.dataset.go===p&&s===0));
+}
+function go(p){
+ pending=[];api.change(p,now());next=0;refresh();
+}
+function plan(t,p){pending.push([now()+t,p])}
+function event(n){
+ if(n===1){go(5);plan(710,6)}
+ if(n===2){go(12);plan(770,7);plan(2500,8)}
+ if(n===3){go(10);plan(520,14);plan(2350,4)}
+ if(n===4){go(api.page()===1?4:1)}
+ if(n===8)go(4);
+ next=0; refresh();
+}
+let id=null;
+function pointer(e,down){
+ const r=canvas.getBoundingClientRect();
+ const x=Math.floor(480*(e.clientX-r.left)/r.width),y=Math.floor(480*(e.clientY-r.top)/r.height);
+ event(api.touch(now(),+down,x,y));
+}
+canvas.onpointerdown=e=>{if(id!==null||!api)return;id=e.pointerId;canvas.setPointerCapture(id);pointer(e,true)};
+canvas.onpointermove=e=>{if(id===e.pointerId)pointer(e,true)};
+canvas.onpointerup=e=>{if(id===e.pointerId){pointer(e,false);id=null}};
+canvas.onpointercancel=e=>{if(id===e.pointerId){api.cancel_touch();id=null}};
+const key=document.querySelector('#key');let held=false;
+function keydown(){if(api&&!held){held=true;event(api.physical(now(),1))}}
+function keyup(){if(api&&held){held=false;event(api.physical(now(),0))}}
+key.onpointerdown=e=>{key.setPointerCapture(e.pointerId);keydown()};
+key.onpointerup=keyup;key.onpointercancel=keyup;
+window.addEventListener('keydown',e=>{if(e.key===' '&&!e.target.closest('button')){e.preventDefault();keydown()}});
+window.addEventListener('keyup',e=>{if(e.key===' ')keyup()});
+window.addEventListener('blur',keyup);
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(!api)return;api.change(0,now());go(+b.dataset.go)});
+function frame(){
+ const ms=now();
+ if(ms>=next){
+  next=ms+55;
+  if(held)event(api.physical(ms,1));
+  if(pending.length&&pending[0][0]<=ms)api.change(pending.shift()[1],ms);
+  let out=ms%6400<2800;
+  let amp=Math.round(42+25*Math.sin(ms*.021)+14*Math.sin(ms*.045));
+  const time=new Date();
+  api.render(ms,out?0:amp,out?amp:0,time.getHours(),time.getMinutes());
+  const raw=new Uint16Array(api.memory.buffer,api.screen_ptr(),480*480),rgba=img.data;
+  for(let i=0,j=0;i<raw.length;i++,j+=4){
+   const v=raw[i];rgba[j]=(v>>11)*255/31;rgba[j+1]=((v>>5)&63)*255/63;rgba[j+2]=(v&31)*255/31;rgba[j+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  canvas.style.filter='brightness('+Math.max(.22,Math.min(1.04,api.brightness()/90))+')';
+  refresh()
+ }
+ requestAnimationFrame(frame)
+}
+WebAssembly.instantiate(data('__MODULE__'),{wasi_snapshot_preview1:{random_get:(p,n)=>{crypto.getRandomValues(new Uint8Array(api.memory.buffer,p,n));return 0}}}).then(r=>{
+ api=r.instance.exports;api._initialize();
+ const art=data('__ART__');new Uint8Array(api.memory.buffer,api.art_ptr(),art.length).set(art);
+ img=ctx.createImageData(480,480);api.reset(now());go(4);frame();
+}).catch(()=>document.querySelector('#hint').textContent='请下载本文件后用支持 WebAssembly 的浏览器打开。');
+</script>
+</html>
