@@ -35,6 +35,10 @@ static const pet_ui_t *ui;
 static uint32_t ticks;
 static float phase;
 
+static const char *label(ui_text_id_t id) {
+    return ui_text(ui->language, id);
+}
+
 void pet_load_art(const uint8_t *art) {
     assets = art;
     sky = (const uint16_t *)(art + 64);
@@ -228,7 +232,7 @@ static void elapsed(int x, int y, unsigned seconds, uint32_t c) {
     middle(x, y, buf, 1, c);
 }
 
-enum { NONE, MIC, LENS, TUNE, AUDIO, END, BACK, SUN, NET, RIGHT, QUIET, CHECK };
+enum { NONE, MIC, LENS, TUNE, AUDIO, END, BACK, SUN, NET, RIGHT, QUIET, CHECK, GLOBE };
 static void icon(int type, int x, int y, uint32_t c) {
     switch (type) {
     case QUIET:
@@ -288,6 +292,16 @@ static void icon(int type, int x, int y, uint32_t c) {
         arc(x, y + 11, 10, -2.32f, 1.5f, 3, c);
         arc(x, y + 11, 17, -2.32f, 1.5f, 3, c);
         arc(x, y + 11, 24, -2.32f, 1.5f, 3, c);
+        break;
+    case GLOBE:
+        arc(x, y, 13, 0, 6.284f, 2.3f, c);
+        stroke(x - 12, y, x + 12, y, 2.1f, c);
+        for (int i = -1; i <= 1; i += 2)
+            for (int j = -6; j < 6; j++) {
+                float a = j * .2618f, b = (j + 1) * .2618f;
+                stroke(x + i * 6 * cosf(a), y + 13 * sinf(a), x + i * 6 * cosf(b), y + 13 * sinf(b),
+                       1.9f, c);
+            }
         break;
     case CHECK:
         stroke(x - 8, y, x - 2, y + 6, 3, c);
@@ -453,45 +467,58 @@ static void slider(int left, int right, int y, int amount, int min) {
 }
 static void settings(void) {
     button(53, 50, 60, 60, HIT_BACK, STONE, BACK, NULL);
-    middle(240, 48, "设置", 2, IVORY);
+    middle(240, 48, label(TXT_SETTINGS), 2, IVORY);
     for (int i = 0; i < 2; i++) {
-        int y = 122 + i * 109;
+        int y = i ? BRIGHTNESS_Y : VOLUME_Y;
         int amount = i ? ui->light : ui->volume;
         char buf[12];
         snprintf(buf, sizeof buf, "%d%%", amount);
-        icon(i ? SUN : AUDIO, 59, y, AMBER);
-        text(93, y, i ? "屏幕亮度" : "音量", 1, IVORY);
-        middle(400, y, buf, 1, GOLD);
-        slider(54, 426, y + 51, amount, i ? 10 : 0);
+        icon(i ? SUN : AUDIO, 59, y - 37, AMBER);
+        text(93, y - 38, label(i ? TXT_BRIGHTNESS : TXT_VOLUME), 1, IVORY);
+        text(426 - width(buf, 1), y - 38, buf, 1, GOLD);
+        slider(54, 426, y, amount, i ? 10 : 0);
     }
-    box(28, 348, 424, 77, 26, ui->hit == HIT_NETWORK ? STONE : SURFACE, 255);
-    icon(NET, 65, 388, AMBER);
-    text(97, 385, "更换 Wi-Fi", 1, IVORY);
-    icon(RIGHT, 411, 388, MIST);
+    icon(GLOBE, 59, 273, AMBER);
+    text(93, 272, label(TXT_LANGUAGE), 1, IVORY);
+    box(LANGUAGE_X, LANGUAGE_Y, LANGUAGE_W, LANGUAGE_H, LANGUAGE_H / 2, SURFACE, 255);
+    for (int i = 0; i < 2; i++) {
+        bool selected = ui->language == (i ? UI_CHINESE : UI_ENGLISH);
+        bool pressed = ui->hit == (i ? HIT_CHINESE : HIT_ENGLISH);
+        int x = LANGUAGE_X + i * LANGUAGE_W / 2;
+        if (selected || pressed)
+            box(x + 4, LANGUAGE_Y + 4, LANGUAGE_W / 2 - 8, LANGUAGE_H - 8, LANGUAGE_H / 2 - 4,
+                selected ? AMBER : STONE, 255);
+        middle(x + LANGUAGE_W / 4, LANGUAGE_Y + LANGUAGE_H / 2 - 1,
+               label(i ? TXT_CHINESE : TXT_ENGLISH), 1, selected ? INK : IVORY);
+    }
+    box(36, NETWORK_Y - 32, 408, 64, 24, ui->hit == HIT_NETWORK ? STONE : SURFACE, 255);
+    icon(NET, 66, NETWORK_Y, AMBER);
+    text(98, NETWORK_Y - 1, label(TXT_WIFI_CHANGE), 1, IVORY);
+    icon(RIGHT, 409, NETWORK_Y, MIST);
 }
 static void confirm(bool camera) {
     companion(240, 89, 59, 0);
-    middle(240, 203, camera ? "一起看看？" : "更换 Wi-Fi？", 2, IVORY);
-    middle(240, 260, camera ? "开启后，画面会持续上传并分析" : "用手机连接设备热点，选择新网络", 1,
-           MIST);
-    middle(240, 297, camera ? "结束对话时，摄像头会关闭" : "已保存的网络不会被删除", 1, MIST);
-    button(107, 396, 160, 86, HIT_BACK, STONE, NONE, "返回");
-    button(331, 396, 246, 86, HIT_OK, AMBER, camera ? LENS : NET, camera ? "同意并开启" : "开始配网");
+    middle(240, 203, camera ? label(TXT_CAMERA_CONFIRM) : label(TXT_WIFI_CONFIRM), 2, IVORY);
+    middle(240, 260, camera ? label(TXT_CAMERA_SHARING) : label(TXT_WIFI_INSTRUCTIONS), 1, MIST);
+    middle(240, 297, camera ? label(TXT_CAMERA_END) : label(TXT_WIFI_SAVED), 1, MIST);
+    button(107, 396, 160, 86, HIT_BACK, STONE, NONE, label(TXT_BACK));
+    button(331, 396, 246, 86, HIT_OK, AMBER, camera ? LENS : NET,
+           camera ? label(TXT_ALLOW_CAMERA) : label(TXT_WIFI_CONTINUE));
 }
 static const char *greeting(void) {
     if (ui->pet_at && ticks - ui->pet_at < 1400)
-        return "我在呢";
+        return label(TXT_HERE);
     if (ui->hour < 0)
-        return "你好呀";
+        return label(TXT_HELLO);
     if (ui->hour < 5)
-        return "还没睡呀";
+        return label(TXT_NIGHT);
     if (ui->hour < 11)
-        return "早上好";
+        return label(TXT_MORNING);
     if (ui->hour < 14)
-        return "中午好";
+        return label(TXT_NOON);
     if (ui->hour < 18)
-        return "下午好";
-    return "晚上好";
+        return label(TXT_AFTERNOON);
+    return label(TXT_EVENING);
 }
 static void home(void) {
     if (ui->asleep) {
@@ -503,8 +530,8 @@ static void home(void) {
     top();
     companion(240, 165, 102, 0);
     middle(240, 309, greeting(), 2, IVORY);
-    button(127, 395, 209, 88, HIT_VOICE, AMBER, MIC, "聊一聊");
-    button(353, 395, 209, 88, HIT_VIDEO, STONE, LENS, "一起看");
+    button(127, 395, 209, 88, HIT_VOICE, AMBER, MIC, label(TXT_CHAT));
+    button(353, 395, 209, 88, HIT_VIDEO, STONE, LENS, label(TXT_LOOK));
 }
 static void dots(int y) {
     for (int i = -1; i <= 1; i++) {
@@ -514,7 +541,10 @@ static void dots(int y) {
 }
 static void setup(void) {
     bool pairing = ui->page == UI_PAIR;
-    middle(240, 49, pairing ? "绑定我的伙伴" : "先连上 Wi-Fi", 2, IVORY);
+    text(44, 49, pairing ? label(TXT_PAIR) : label(TXT_WIFI_SETUP), 2, IVORY);
+    bool cn = ui->language == UI_CHINESE;
+    button(SETUP_LANGUAGE_X, SETUP_LANGUAGE_Y, 126, 55, cn ? HIT_ENGLISH : HIT_CHINESE, STONE, NONE,
+           label(cn ? TXT_ENGLISH : TXT_SWITCH_ZH));
     if (pairing) {
         companion(240, 152, 61, 0);
         for (int i = 0; i < 6 && ui->detail[i]; i++) {
@@ -523,8 +553,8 @@ static void setup(void) {
             box(x - 29, 247, 58, 86, 16, 0x3f3636, 255);
             middle(x, 287, d, 3, GOLD);
         }
-        middle(240, 385, "打开 Agent Studio 添加设备", 1, IVORY);
-        middle(240, 424, "输入上方六位配对码", 0, MIST);
+        middle(240, 385, label(TXT_PAIR_ACTION), 1, IVORY);
+        middle(240, 424, label(TXT_PAIR_CODE), 0, MIST);
     } else {
         const char *ss = ui->detail, *url = strchr(ss, '\n');
         char name[40];
@@ -540,12 +570,12 @@ static void setup(void) {
                             0x15151c, 255);
         } else
             companion(240, 181, 68, 0);
-        middle(240, 326, ui->qr[0] ? "手机扫码或连接下方热点" : "请用手机连接下方热点", 0, IVORY);
+        middle(240, 326, ui->qr[0] ? label(TXT_WIFI_SCAN) : label(TXT_WIFI_JOIN), 0, IVORY);
         middle(240, 359, name, 1, GOLD);
         if (url)
             middle(240, 392, url + 1, 0, MIST);
         if (ui->page == UI_WIFI)
-            middle(240, 441, "退出配网", 0, ui->hit == HIT_WIFI ? AMBER : IVORY);
+            middle(240, 441, label(TXT_WIFI_EXIT), 0, ui->hit == HIT_WIFI ? AMBER : IVORY);
     }
 }
 static void picture(const uint16_t *preview, int x, int y, int w, int h) {
@@ -569,8 +599,8 @@ static void picture(const uint16_t *preview, int x, int y, int w, int h) {
     } else {
         box(x, y, w, h, r, SURFACE, 255);
         icon(LENS, x + w / 2, y + h / 2 - 28, GOLD);
-        middle(x + w / 2, y + h / 2 + 22, ui->page == UI_VIDEO_START ? "正在打开摄像头" : "等待新画面",
-               0, IVORY);
+        middle(x + w / 2, y + h / 2 + 22,
+               ui->page == UI_VIDEO_START ? label(TXT_OPENING) : label(TXT_WAITING), 0, IVORY);
     }
 }
 static void call_widgets(bool tall) {
@@ -585,7 +615,7 @@ static void call_widgets(bool tall) {
     if (ui->overlay == SHEET_VOLUME) {
         box(21, 226, tall ? 297 : 438, 104, 24, 0x1d1c25, 248);
         char buf[20];
-        snprintf(buf, sizeof buf, "音量  %d%%", ui->volume);
+        snprintf(buf, sizeof buf, "%s  %d%%", label(TXT_VOLUME), ui->volume);
         text(46, 250, buf, 0, IVORY);
         slider(54, tall ? 282 : 425, 294, ui->volume, 0);
     }
@@ -595,11 +625,11 @@ static void live_view(const uint16_t *preview) {
     int x = tall ? 19 : 40, y = tall ? 58 : 41;
     picture(preview, x, y, tall ? 300 : 400, tall ? 400 : 300);
     bool watching = ui->page == UI_OBSERVING && ui->has_frame;
-    const char *status = ui->page == UI_VIDEO_START ? "正在连接"
-                         : !ui->has_frame           ? "等待画面"
-                         : ui->page == UI_DEGRADED  ? "观察暂缓"
-                         : watching                 ? "正在看"
-                                                    : "画面已开启";
+    const char *status = ui->page == UI_VIDEO_START ? label(TXT_CONNECTING)
+                         : !ui->has_frame           ? label(TXT_NO_FRAME)
+                         : ui->page == UI_DEGRADED  ? label(TXT_PAUSED)
+                         : watching                 ? label(TXT_WATCHING)
+                                                    : label(TXT_CAMERA_ON);
     uint32_t light = watching ? JADE : AMBER;
     int line = tall ? 29 : 20;
     dot(35, line, 6, light);
@@ -622,7 +652,7 @@ static void live_view(const uint16_t *preview) {
             level(399, 211);
             middle(399, 236, pet_caption(ui), 0, ui->muted ? AMBER : IVORY);
         } else
-            middle(399, 229, "连接中", 0, MIST);
+            middle(399, 229, label(TXT_JOINING), 0, MIST);
     } else {
         if (connected)
             middle(236, 20, pet_caption(ui), 0, MIST);
@@ -635,15 +665,16 @@ static void voice(void) {
     if (connected)
         elapsed(105, 45, (ticks - ui->started) / 1000, IVORY);
     else
-        text(70, 44, "语音", 1, MIST);
-    text(329, 45, "摄像头关闭", 0, MIST);
+        text(70, 44, label(TXT_VOICE), 1, MIST);
+    text(329, 45, label(TXT_CAMERA_OFF), 0, MIST);
     companion(240, 153, 96, 0);
     if (connected) {
         level(240, 278);
-        middle(240, 316, ui->muted ? "麦克风已静音" : pet_caption(ui), 1, ui->muted ? GOLD : IVORY);
+        middle(240, 316, ui->muted ? label(TXT_MIC_MUTED) : pet_caption(ui), 1,
+               ui->muted ? GOLD : IVORY);
     } else {
         dots(278);
-        middle(240, 316, "正在连接", 1, IVORY);
+        middle(240, 316, label(TXT_CONNECTING), 1, IVORY);
     }
     call_widgets(false);
 }
@@ -654,20 +685,21 @@ static void feedback(void) {
     if (!error && !bye)
         dots(256);
     if (bye) {
-        middle(240, 282, "下次见", 2, IVORY);
+        middle(240, 282, label(TXT_BYE), 2, IVORY);
         elapsed(240, 342, ui->duration, AMBER);
-        middle(240, 413, "轻触返回", 0, MIST);
+        middle(240, 413, label(TXT_TAP_BACK), 0, MIST);
     } else if (error) {
-        middle(240, 268, ui->page == UI_ERROR ? "稍等一下" : "对话已暂停", 2, IVORY);
+        middle(240, 268, ui->page == UI_ERROR ? label(TXT_ERROR_TITLE) : label(TXT_CALL_PAUSED), 2,
+               IVORY);
         msg(315, ui->detail);
         if (ui->page == UI_NOTICE)
-            button(240, 404, 245, 74, HIT_DISMISS, AMBER, NONE, "回到首页");
+            button(240, 404, 245, 74, HIT_DISMISS, AMBER, NONE, label(TXT_GO_HOME));
     } else if (ui->page == UI_BOOT) {
         middle(240, 316, "MyBot", 2, IVORY);
     } else {
         msg(310, ui->detail);
         if (ui->page == UI_WAIT)
-            button(240, 402, 245, 74, HIT_WIFI, STONE, NET, "更换 Wi-Fi");
+            button(240, 402, 245, 74, HIT_WIFI, STONE, NET, label(TXT_WIFI_CHANGE));
     }
 }
 void pet_render(const pet_ui_t *s, uint32_t now, const uint16_t *preview, uint16_t *pixels) {

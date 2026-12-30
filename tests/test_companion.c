@@ -57,11 +57,11 @@ static void check_actions(void) {
     show(UI_READY, "");
     tap(425, 50, PET_NONE);
     assert(s.overlay == SHEET_SETTINGS);
-    tap(87, 165, PET_VOLUME);
+    tap(87, VOLUME_Y, PET_VOLUME);
     assert(s.volume <= 15);
-    tap(366, 277, PET_BRIGHTNESS);
+    tap(366, BRIGHTNESS_Y, PET_BRIGHTNESS);
     assert(s.light > 70);
-    tap(218, 392, PET_NONE);
+    tap(218, NETWORK_Y, PET_NONE);
     assert(s.overlay == SHEET_NETWORK);
     tap(337, 397, PET_WIFI);
     show(UI_WIFI, "MyBot-ABC123\nhttp://192.168.4.1");
@@ -162,8 +162,78 @@ static void check_transitions(void) {
     assert(!pet_key(&s, ms += 200, false));
     assert(!s.asleep);
 }
+static void check_languages(void) {
+    pet_init(&s, ms, 65, 82);
+    assert(s.language == UI_ENGLISH);
+    assert(ui_language_from_pref(0) == UI_ENGLISH);
+    assert(ui_language_from_pref(1) == UI_CHINESE);
+    assert(ui_language_from_pref(255) == UI_ENGLISH);
+    for (int i = 0; i < TXT_COUNT; i++) {
+        const char *en = ui_text(UI_ENGLISH, i), *zh = ui_text(UI_CHINESE, i);
+        assert(en && *en && zh && *zh);
+        assert(strlen(en) < sizeof s.detail && strlen(zh) < sizeof s.detail);
+    }
+    assert(!strcmp(ui_text(UI_ENGLISH, TXT_MORNING), "Good morning"));
+    assert(!strcmp(ui_text(UI_CHINESE, TXT_MORNING), "早上好"));
+    assert(!strcmp(ui_text(UI_ENGLISH, TXT_ENDING), "Ending call"));
+    assert(!strcmp(ui_text(UI_CHINESE, TXT_ENDING), "正在结束对话"));
+    assert(!strcmp(ui_text((ui_language_t)77, TXT_SETTINGS), "Settings"));
+    assert(!strcmp(ui_text(UI_CHINESE, TXT_COUNT), ""));
+
+    show(UI_FIRST_WIFI, "MyBot-ABCDEF\nhttp://192.168.4.1");
+    uint8_t qr[sizeof s.qr];
+    memcpy(qr, s.qr, sizeof qr);
+    tap(SETUP_LANGUAGE_X, SETUP_LANGUAGE_Y, PET_LANGUAGE);
+    assert(s.language == UI_CHINESE && s.page == UI_FIRST_WIFI);
+    assert(!memcmp(s.qr, qr, sizeof qr));
+    assert(!strcmp(s.detail, "MyBot-ABCDEF\nhttp://192.168.4.1"));
+    show(UI_PAIR, "035827");
+    tap(SETUP_LANGUAGE_X, SETUP_LANGUAGE_Y, PET_LANGUAGE);
+    assert(s.language == UI_ENGLISH && s.page == UI_PAIR && !strcmp(s.detail, "035827"));
+
+    show(UI_READY, "");
+    tap(426, 48, PET_NONE);
+    assert(s.overlay == SHEET_SETTINGS);
+    tap(137, 330, PET_NONE); // Selecting the current language must not write NVS.
+    assert(!pet_touch(&s, ms += 60, true, 340, 330));
+    assert(!pet_touch(&s, ms += 60, true, 124, 330));
+    assert(!pet_touch(&s, ms += 60, false, 124, 330));
+    assert(s.language == UI_ENGLISH);
+    assert(!pet_touch(&s, ms += 60, true, 340, 330));
+    pet_cancel_touch(&s);
+    assert(!pet_touch(&s, ms += 60, false, 340, 330));
+    assert(s.language == UI_ENGLISH);
+    tap(340, 330, PET_LANGUAGE);
+    assert(s.language == UI_CHINESE && s.overlay == SHEET_SETTINGS);
+    assert(s.volume == 65 && s.light == 82);
+    tap(340, 330, PET_NONE);
+    show(UI_READY, ""); // A polling update cannot dismiss settings.
+    assert(s.language == UI_CHINESE && s.overlay == SHEET_SETTINGS);
+    tap(52, 46, PET_NONE);
+    tap(354, 390, PET_NONE);
+    assert(s.overlay == SHEET_CONSENT && !pet_busy(&s));
+    tap(332, 394, PET_VISION);
+    show(UI_OBSERVING, "");
+    assert(!strcmp(pet_caption(&s), "我在听"));
+    tap(363, 290, PET_MUTE);
+    assert(!strcmp(pet_caption(&s), "已静音"));
+    show(UI_STOPPING, "");
+    show(UI_READY, "");
+    tap(425, 46, PET_NONE);
+    tap(133, 332, PET_LANGUAGE);
+    assert(s.language == UI_ENGLISH && s.overlay == SHEET_SETTINGS);
+    tap(220, NETWORK_Y, PET_NONE);
+    assert(s.overlay == SHEET_NETWORK);
+    tap(110, 400, PET_NONE);
+    tap(53, 49, PET_NONE);
+    show(UI_VOICE, "");
+    assert(!strcmp(pet_caption(&s), "Listening"));
+    tap(101, 399, PET_MUTE);
+    assert(!strcmp(pet_caption(&s), "Muted"));
+}
 static void check_dialogue(void) {
     pet_init(&s, ms, 65, 84);
+    s.language = UI_CHINESE;
     show(UI_CAMERA, "");
     // Even full-range local noise changes may only affect animation.
     for (int i = 0; i < 100; i++) {
@@ -205,6 +275,7 @@ static void check_dialogue(void) {
 
 static void check_rtm(void) {
     pet_init(&s, ms, 65, 80);
+    s.language = UI_CHINESE;
     show(UI_VIDEO_START, "");
     const char *msg = "{\"event_id\":\"example\",\"event_type\":\"state.speaking\",\"event_ms\":"
                       "1798525905586,\"payload\":{\"value\":true,\"timestamp\":1798525905580}}";
@@ -246,7 +317,9 @@ int main(void) {
     check_actions();
     check_preview();
     check_transitions();
+    check_languages();
     check_dialogue();
     check_rtm();
-    puts("OK: companion input, privacy, screens, volume, wake, buttons and UYVY viewfinder");
+    puts("OK: English/Chinese switching, companion input, privacy, screens, volume, wake, buttons and "
+         "UYVY viewfinder");
 }

@@ -12,7 +12,8 @@ typedef enum {
     PET_MUTE,
     PET_VOLUME,
     PET_BRIGHTNESS,
-    PET_DISMISS
+    PET_DISMISS,
+    PET_LANGUAGE
 } pet_event_t;
 typedef enum { SHEET_NONE, SHEET_CONSENT, SHEET_SETTINGS, SHEET_NETWORK, SHEET_VOLUME } sheet_t;
 typedef enum {
@@ -31,10 +32,13 @@ typedef enum {
     HIT_LIGHT,
     HIT_NETWORK,
     HIT_DISMISS,
-    HIT_WIFI
+    HIT_WIFI,
+    HIT_ENGLISH,
+    HIT_CHINESE
 } hit_t;
 typedef struct {
     screen_state_t page;
+    ui_language_t language;
     sheet_t overlay;
     char detail[128];
     uint32_t entered, started, last_input, pet_at, touch_at, pressed_at, video_at, duration;
@@ -52,7 +56,19 @@ typedef struct {
     uint8_t qr[240];
 } pet_ui_t;
 
-enum { SCREEN_EDGE = 480 };
+// Slider centers and language switch bounds are shared by drawing and hit testing.
+enum {
+    SCREEN_EDGE = 480,
+    VOLUME_Y = 139,
+    BRIGHTNESS_Y = 225,
+    LANGUAGE_X = 36,
+    LANGUAGE_Y = 300,
+    LANGUAGE_W = 408,
+    LANGUAGE_H = 62,
+    NETWORK_Y = 410,
+    SETUP_LANGUAGE_X = 375,
+    SETUP_LANGUAGE_Y = 50
+};
 void pet_init(pet_ui_t *s, uint32_t now, int vol, int light);
 void pet_show(pet_ui_t *s, screen_state_t page, const char *detail, uint32_t now);
 bool pet_video(const pet_ui_t *s);

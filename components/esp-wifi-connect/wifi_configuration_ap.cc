@@ -32,7 +32,7 @@ extern const char index_html_start[] asm("_binary_wifi_configuration_html_start"
 WifiConfigurationAp::WifiConfigurationAp()
 {
     event_group_ = xEventGroupCreate();
-    language_ = "zh-CN";
+    language_ = "en-US";
     sleep_mode_ = false;
     instance_any_id_ = nullptr;
     instance_got_ip_ = nullptr;
@@ -374,7 +374,8 @@ void WifiConfigurationAp::StartWebServer()
 
     auto captive_portal_handler = [](httpd_req_t *req) -> esp_err_t {
         auto *this_ = static_cast<WifiConfigurationAp *>(req->user_ctx);
-        std::string url = this_->GetWebServerUrl() + "/?lang=" + this_->language_ + "&_=" + std::to_string(esp_timer_get_time());
+        const char *language = this_->language_provider_ ? this_->language_provider_() : this_->language_.c_str();
+        std::string url = this_->GetWebServerUrl() + "/?lang=" + language + "&_=" + std::to_string(esp_timer_get_time());
         // Set content type to prevent browser warnings
         httpd_resp_set_type(req, "text/html");
         httpd_resp_set_status(req, "302 Found");

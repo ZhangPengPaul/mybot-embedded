@@ -10,7 +10,7 @@ zig=${ZIG:-"$PWD/.local/preview-tools/ziglang/zig"}
 test -x "$zig" || zig=zig
 export ZIG_GLOBAL_CACHE_DIR="${ZIG_GLOBAL_CACHE_DIR:-"$PWD/.local/zig-cache"}"
 "$zig" cc -target wasm32-wasi -mexec-model=reactor -Oz -flto -DNDEBUG -I "$b" -I "$p" \
-    -I components/board_api/include tests/demo.c "$p/scene.c" "$p/companion.c" \
+    -I components/board_api/include tests/demo.c components/board_api/ui_text.c "$p/scene.c" "$p/companion.c" \
     "$p/qr/qrcodegen.c" -o "$tmp/preview.wasm"
 mkdir -p release
 python3 - "$tmp/preview.wasm" "$p/companion.bin" <<'PY'

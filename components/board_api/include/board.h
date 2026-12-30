@@ -1,4 +1,5 @@
 #pragma once
+#include "ui_text.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -33,6 +34,7 @@ typedef struct {
 void board_agent_state(const agent_state_event_t *event);
 const char *board_model(void);
 bool board_init(void);
+ui_language_t board_language(void);
 void board_show(screen_state_t state, const char *detail);
 action_t board_action(unsigned wait_ms);
 bool board_cancelled(void);

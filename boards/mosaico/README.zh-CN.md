@@ -25,6 +25,12 @@ DVP 采集采用 640×480 UYVY，两块驱动缓冲区。先丢弃启动帧，�
 - B 继续使用独立的约 1 FPS JPEG 上行，取景框、按钮和表情不进入上传画面。结束时暂停媒体、撤掉本地画面并清空取景缓冲。静音时保持采集节奏，上行两路都置零。停止会话后不再沿用上一场的静音设置。
 - 固件自带 `display/companion.bin`，构建时不依赖美术工具。改动文字后运行 `python3 scripts/bake_companion.py /path/to/NotoSansSC-Regular.ttf` 后再打包。字体和二维码代码来源见 [源码与依赖](../../DEPENDENCIES.zh-CN.md)。
 
+### 界面语言
+
+界面默认为英文。在设置中选择语言后，设备立即刷新画面，并将选择保存到 NVS 的 `screen` 命名空间、`language` 键。切换网络或 Bot 不会改变界面语言。设置缺失或无效时回退为英文。手机通过配网热点跳转到设置页时，使用设备当前的界面语言。
+
+[双语文案表](../../components/board_api/include/ui_strings.def) 将英文和简体中文按条目集中管理。新增字符后需要重新生成字体资源。
+
 ### 对话音频
 
 纯语音和视频对话共用 `board_audio_config.h`。请求 MyBot 时开启 `features.cloud_aec` 和 `features.ai_qos`，快发倍率采用服务端默认值 2。Agent A 开启回声消除、降噪和自动增益。Agent B 保留手动轮次。

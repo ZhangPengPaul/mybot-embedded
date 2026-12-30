@@ -66,6 +66,17 @@ assert app.read_bytes() == (folder/'mybot_device.bin').read_bytes()
 art=(root/'boards/mosaico/components/board/display/companion.bin').read_bytes()
 assert struct.unpack_from('<II',art,32) == (0x314b5053,len(art))
 assert art in app.read_bytes()
+# The on-device font is a subset. A new translation must ship with all of its glyphs.
+catalog = (root/'components/board_api/include/ui_strings.def').read_text(encoding='utf-8')
+required = {ord(c) for line in catalog.splitlines() if line.startswith('UI_STRING(')
+            for c in line if ord(c) > 127}
+for level in range(3):
+    offset, count = struct.unpack_from('<II', art, level * 8)
+    present = {struct.unpack_from('<H', art, offset + i * 12)[0] for i in range(count)}
+    missing = (required | set(range(32, 127))) - present
+    assert not missing, f'Missing UI glyphs at size {level}: {sorted(missing)}'
+for label in ('English', '简体中文', "Let's chat", '聊一聊', "Let's look", '一起看'):
+    assert label.encode() + b'\0' in image, f'Missing label: {label}'
 assert b'MyBot-AC2F19' not in app.read_bytes()
 print('OK: S31, both H2 sensors, JPEG 4:2:2, RTSA, cloud 3A, AI QoS, partition offsets, image SHA-256')
 print('Agent Studio API:', 'configured' if base else 'not configured (setup screen only)')

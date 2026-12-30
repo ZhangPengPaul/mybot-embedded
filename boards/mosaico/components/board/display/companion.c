@@ -16,6 +16,7 @@ bool pet_busy(const pet_ui_t *s) {
 }
 void pet_init(pet_ui_t *s, uint32_t now, int vol, int light) {
     *s = (pet_ui_t){.page = UI_BOOT,
+                    .language = UI_ENGLISH,
                     .entered = now,
                     .last_input = now,
                     .volume = vol,
@@ -145,10 +146,10 @@ void pet_audio(pet_ui_t *s, uint32_t now, int mic, int playback) {
 }
 const char *pet_caption(const pet_ui_t *s) {
     if (s->muted)
-        return "已静音";
+        return ui_text(s->language, TXT_MUTED);
     if (s->pondering)
-        return "思考中";
-    return s->talking ? "说话中" : "我在听";
+        return ui_text(s->language, TXT_THINKING);
+    return s->talking ? ui_text(s->language, TXT_SPEAKING) : ui_text(s->language, TXT_LISTENING);
 }
 void pet_tick(pet_ui_t *s, uint32_t now) {
     if (s->rtm) {
@@ -198,11 +199,14 @@ static hit_t pick(const pet_ui_t *s, int x, int y) {
         if (y < 89 && x < 111)
             return HIT_BACK;
         if (x >= 26 && x <= 454) {
-            if (y >= 133 && y <= 211)
+            if (y >= VOLUME_Y - 28 && y <= VOLUME_Y + 29)
                 return HIT_LEVEL;
-            if (y >= 242 && y <= 317)
+            if (y >= BRIGHTNESS_Y - 28 && y <= BRIGHTNESS_Y + 29)
                 return HIT_LIGHT;
-            if (y >= 346 && y <= 434)
+            if (x >= LANGUAGE_X && x < LANGUAGE_X + LANGUAGE_W && y >= LANGUAGE_Y &&
+                y < LANGUAGE_Y + LANGUAGE_H)
+                return x < SCREEN_EDGE / 2 ? HIT_ENGLISH : HIT_CHINESE;
+            if (y >= NETWORK_Y - 34 && y <= NETWORK_Y + 34)
                 return HIT_NETWORK;
         }
         return HIT_NONE;
@@ -218,6 +222,10 @@ static hit_t pick(const pet_ui_t *s, int x, int y) {
         }
         return y < 340 ? HIT_PET : HIT_NONE;
     }
+    if ((s->page == UI_PAIR || s->page == UI_WIFI || s->page == UI_FIRST_WIFI) &&
+        x >= SETUP_LANGUAGE_X - 66 && x <= SETUP_LANGUAGE_X + 66 && y >= SETUP_LANGUAGE_Y - 32 &&
+        y <= SETUP_LANGUAGE_Y + 32)
+        return s->language == UI_ENGLISH ? HIT_CHINESE : HIT_ENGLISH;
     if (s->page == UI_NOTICE || s->page == UI_BYE)
         return HIT_DISMISS;
     if (s->page == UI_WAIT && y > 328 && y < 447)
@@ -315,6 +323,14 @@ pet_event_t pet_touch(pet_ui_t *s, uint32_t now, bool down, int x, int y) {
         return PET_VOLUME;
     case HIT_LIGHT:
         return PET_BRIGHTNESS;
+    case HIT_ENGLISH:
+    case HIT_CHINESE: {
+        const ui_language_t language = hit == HIT_CHINESE ? UI_CHINESE : UI_ENGLISH;
+        if (language == s->language)
+            break;
+        s->language = language;
+        return PET_LANGUAGE;
+    }
     case HIT_NETWORK:
         sheet(s, SHEET_NETWORK, now);
         break;

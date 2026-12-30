@@ -21,6 +21,9 @@ constexpr const char *TAG = "mybot";
 credentials_t auth{};
 session_t session{};
 nvs_handle_t store;
+const char *label(ui_text_id_t id) {
+    return ui_text(board_language(), id);
+}
 auto &wifi = WifiManager::GetInstance();
 std::atomic_bool provisioned, disconnected;
 int64_t now_ms() {
@@ -70,7 +73,7 @@ void configure_wifi() {
 }
 bool network() {
     if (!wifi.IsConnected()) {
-        board_show(UI_WAIT, "正在连接 Wi-Fi");
+        board_show(UI_WAIT, label(TXT_WIFI_CONNECTING));
         while (!wifi.IsConnected()) {
             if (board_action(300) == ACT_WIFI)
                 configure_wifi();
@@ -79,7 +82,7 @@ bool network() {
     }
     // A valid RTC clock is mandatory for TLS. Never disable certificate checks.
     if (time(nullptr) < 1735689600) {
-        board_show(UI_WAIT, "正在同步时间");
+        board_show(UI_WAIT, label(TXT_CLOCK_SYNC));
         if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(6000)) != ESP_OK)
             return false;
     }
@@ -97,10 +100,10 @@ bool wait_wifi(unsigned ms) {
 }
 bool binding_ready() {
     if (!auth.device_token[0] && !auth.pair_token[0]) {
-        board_show(UI_WAIT, "正在申请配对码");
+        board_show(UI_WAIT, label(TXT_PAIR_REQUEST));
         if (studio_pair(&auth) != CLIENT_OK) {
             clear_pair();
-            board_show(UI_ERROR, "配对暂不可用，稍后重试");
+            board_show(UI_ERROR, label(TXT_PAIR_UNAVAILABLE));
             wait_wifi(6000);
             return false;
         }
@@ -122,14 +125,14 @@ bool binding_ready() {
         return false;
     }
     if (rc != CLIENT_OK) {
-        board_show(UI_ERROR, "连接平台失败，稍后重试");
+        board_show(UI_ERROR, label(TXT_SERVICE_OFFLINE));
         wait_wifi(4000);
         return false;
     }
     if (pairing) {
         if (!persist("device", auth.device_token)) {
             explicit_bzero(auth.device_token, sizeof auth.device_token);
-            board_show(UI_ERROR, "未能保存绑定，请重试");
+            board_show(UI_ERROR, label(TXT_PAIR_SAVE_FAILED));
             wait_wifi(3000);
             return false;
         }
@@ -139,7 +142,7 @@ bool binding_ready() {
 }
 
 void finish_cloud() {
-    board_show(UI_STOPPING, "正在结束对话");
+    board_show(UI_STOPPING, label(TXT_ENDING));
     uint32_t delay = 1000;
     while (session.id[0] && auth.device_token[0]) {
         if (!network())
@@ -151,12 +154,12 @@ void finish_cloud() {
         }
         if (rc == CLIENT_OK)
             break;
-        board_show(UI_STOPPING, "正在重试，请稍候");
+        board_show(UI_STOPPING, label(TXT_RETRY));
         wait_wifi(delay);
         delay = delay < 16000 ? delay * 2 : 30000;
     }
     while (!persist("pending", "")) {
-        board_show(UI_ERROR, "无法清除本地通话状态");
+        board_show(UI_ERROR, label(TXT_CLEANUP_FAILED));
         pause_ms(3000);
     }
     explicit_bzero(&session, sizeof session);
@@ -189,7 +192,7 @@ void in_call(bool camera) {
             obs == OBS_OFF)
             break;
         if (rc != CLIENT_OK) {
-            board_show(UI_DEGRADED, "网络异常，正在重试");
+            board_show(UI_DEGRADED, label(TXT_NETWORK_RETRY));
             continue;
         }
         last_ack = now_ms();
@@ -211,7 +214,7 @@ void conversation(bool camera) {
         if (camera) {
             camera_open = board_camera_open();
             if (!camera_open) {
-                message = "请检查左侧相机，或选择语音聊天";
+                message = label(TXT_CHECK_CAMERA);
                 break;
             }
         }
@@ -219,7 +222,7 @@ void conversation(bool camera) {
             break;
         audio_open = board_audio_open();
         if (!audio_open) {
-            message = "音频设备启动失败";
+            message = label(TXT_AUDIO_FAILED);
             break;
         }
         if (board_cancelled())
@@ -230,26 +233,26 @@ void conversation(bool camera) {
             break;
         }
         if (rc != CLIENT_OK) {
-            message = (rc == CLIENT_UNSUPPORTED && camera) ? "请在应用中开启持续观察"
-                      : rc == CLIENT_UNKNOWN               ? "暂时连不上，请稍后再试"
-                                                           : "无法开始对话，请检查绑定";
+            message = (rc == CLIENT_UNSUPPORTED && camera) ? label(TXT_ENABLE_VISION)
+                      : rc == CLIENT_UNKNOWN               ? label(TXT_TRY_LATER)
+                                                           : label(TXT_CHECK_PAIRING);
             break;
         }
         if (!persist("pending", session.id)) {
-            message = "无法保存通话状态";
+            message = label(TXT_SAVE_FAILED);
             break;
         }
         if (!rtc_start(&session)) {
-            message = board_cancelled() ? nullptr : "音视频连接失败";
+            message = board_cancelled() ? nullptr : label(TXT_MEDIA_FAILED);
             break;
         }
         connected = true;
         in_call(camera);
         if (!board_cancelled())
-            message = wifi.IsConnected() ? "连接已中断，请重新开始" : "网络已断开，正在重新连接";
+            message = wifi.IsConnected() ? label(TXT_CONNECTION_LOST) : label(TXT_WIFI_LOST);
     } while (false);
     // Never depend on HTTPS to stop capture. The UI cancellation flag also stops media workers.
-    board_show(UI_STOPPING, "正在结束对话");
+    board_show(UI_STOPPING, label(TXT_ENDING));
     rtc_stop();
     if (camera_open)
         board_camera_close();
@@ -279,7 +282,7 @@ extern "C" void app_main() {
     }
     if (!studio_configured()) {
         ESP_LOGE(TAG, "Set MYBOT_STUDIO_BASE_URL in menuconfig and rebuild");
-        board_show(UI_ERROR, "请先设置平台 URL");
+        board_show(UI_ERROR, label(TXT_SET_URL));
         return;
     }
     ESP_ERROR_CHECK(nvs_open(STUDIO_NVS, NVS_READWRITE, &store));
@@ -289,12 +292,12 @@ extern "C" void app_main() {
              mac[3], mac[4], mac[5]);
     if (!load("device", auth.device_token) || !load("pending", session.id) ||
         (session.id[0] && !valid_id(session.id))) {
-        board_show(UI_ERROR, "本地设备数据异常");
+        board_show(UI_ERROR, label(TXT_BAD_DATA));
         return;
     }
     WifiManagerConfig cfg;
     cfg.ap_ssid = std::string("MyBot-") + std::string(auth.device + 9);
-    cfg.language = "zh-CN";
+    cfg.portal_language = []() { return board_language() == UI_CHINESE ? "zh-CN" : "en-US"; };
     wifi.SetEventCallback([](WifiEvent event, const std::string &) {
         if (event == WifiEvent::ConfigModeExitRequested)
             provisioned = true;
@@ -302,7 +305,7 @@ extern "C" void app_main() {
             disconnected = true;
     });
     if (!wifi.Initialize(cfg)) {
-        board_show(UI_ERROR, "网络初始化失败");
+        board_show(UI_ERROR, label(TXT_WIFI_FAILED));
         return;
     }
     if (SsidManager::GetInstance().GetSsidList().empty())

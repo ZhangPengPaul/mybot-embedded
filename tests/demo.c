@@ -23,6 +23,13 @@ EXPORT(art_ptr) uint8_t *art_ptr(void) {
 EXPORT(screen_ptr) uint16_t *screen_ptr(void) {
     return pixels;
 }
+EXPORT(language) int language(void) {
+    return state.language;
+}
+EXPORT(restore_language) void restore_language(int saved) {
+    state.language = ui_language_from_pref((uint8_t)saved);
+    state.dirty = true;
+}
 EXPORT(page) int page(void) {
     return state.page;
 }
@@ -67,11 +74,14 @@ static unsigned tint(unsigned a, unsigned b, int alpha) {
 }
 static void scenery(int time) {
     unsigned seed = 77;
-    for (int i = 0; i < 300; i++) {
+    int w = state.landscape ? 400 : 300, h = state.landscape ? 300 : 400;
+    for (int col = 0; col < w; col++) {
+        int i = col * 300 / w;
         int hill = 187 + 21 * sinf(i * .024f) + 6 * sinf(.063f * i);
         int cliff = 166 + i * 46 / 100 + 13 * sinf(.055f * i);
         int right = 149 + (300 - i) * 69 / 100 + 12 * cosf(i * .079f);
-        for (int j = 0; j < 400; j++) {
+        for (int row = 0; row < h; row++) {
+            int j = row * 400 / h;
             seed = seed * 1103515245u + 12345;
             int noise = (seed >> 25) - 62;
             unsigned c = tint(0x5b9baf, 0xffdca5, j * 255 / 205);
@@ -103,13 +113,14 @@ static void scenery(int time) {
             if (y >= 4 && y < 12 && x > -36 + y && x < 34 - y)
                 c = 0x432e32;
             c = tint(c, noise < 0 ? 0 : 0xfff7d0, abs(noise) / 5);
-            view[j * 300 + i] = (uint16_t)(((c >> 8) & 0xf800) | ((c >> 5) & 2016) | ((c >> 3) & 31));
+            view[row * w + col] = (uint16_t)(((c >> 8) & 0xf800) | ((c >> 5) & 2016) | ((c >> 3) & 31));
         }
     }
 }
 EXPORT(change) void change(int page, int ms) {
     const char *detail = "";
     switch (page) {
+    case UI_FIRST_WIFI:
     case UI_WIFI:
         detail = "MyBot-AC2F19\nhttp://192.168.4.1";
         break;
@@ -117,16 +128,16 @@ EXPORT(change) void change(int page, int ms) {
         detail = "035827";
         break;
     case UI_WAIT:
-        detail = "正在连接 Wi-Fi";
+        detail = ui_text(state.language, TXT_WIFI_CONNECTING);
         break;
     case UI_STOPPING:
-        detail = "正在结束对话";
+        detail = ui_text(state.language, TXT_ENDING);
         break;
     case UI_NOTICE:
-        detail = "请检查左侧相机，或选择语音聊天";
+        detail = ui_text(state.language, TXT_CHECK_CAMERA);
         break;
     case UI_ERROR:
-        detail = "正在尝试重新连接";
+        detail = ui_text(state.language, TXT_NETWORK_RETRY);
         break;
     }
     pet_show(&state, page, detail, ms);
@@ -157,7 +168,7 @@ EXPORT(render) void render(int ms, int input, int output, int hour, int minute) 
 }
 #ifndef __wasm__
 int main(int argc, char **argv) {
-    if (argc != 4)
+    if (argc != 4 && argc != 5)
         return 1;
     FILE *assets = fopen(argv[1], "rb");
     if (!assets)
@@ -168,6 +179,8 @@ int main(int argc, char **argv) {
     fclose(assets);
     int mode = atoi(argv[2]);
     reset(1400);
+    if (argc == 5)
+        restore_language(atoi(argv[4]));
     change(mode >= 20 ? UI_READY : mode, 1510);
     if (mode == 20) {
         touch(1700, 1, 350, 390);
@@ -187,6 +200,21 @@ int main(int argc, char **argv) {
         change(UI_OBSERVING, 1700);
         touch(1750, 1, 362, 292);
         touch(1850, 0, 362, 292);
+    }
+    if (mode == 26) {
+        touch(1700, 1, 425, 45);
+        touch(1800, 0, 425, 45);
+        touch(1900, 1, 211, NETWORK_Y);
+        touch(2000, 0, 211, NETWORK_Y);
+    }
+    if (mode == 27) {
+        change(UI_VOICE, 1700);
+        touch(1850, 1, 379, 397);
+        touch(1950, 0, 379, 397);
+    }
+    if (mode == 28) {
+        state.landscape = true;
+        change(UI_OBSERVING, 1700);
     }
     render(mode == 22 ? 2210 : mode == 25 ? 72500 : 2809, 48, mode == 23 ? 64 : 0, 16, 28);
     FILE *out = fopen(argv[3], "wb");

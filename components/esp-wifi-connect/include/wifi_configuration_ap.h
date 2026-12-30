@@ -37,6 +37,7 @@ public:
     void SetSsidPrefix(const std::string &ssid_prefix);
     void SetLanguage(const std::string &&language);
     void SetLanguage(const std::string &language);
+    void SetLanguageProvider(const char *(*provider)()) { language_provider_ = provider; }
     void SetShowOtaConfig(bool show) { show_ota_config_ = show; }
     void SetShowSleepConfig(bool show) { show_sleep_config_ = show; }
     void Start();
@@ -65,6 +66,7 @@ private:
     std::string ssid_;
     std::string ssid_prefix_;
     std::string language_;
+    const char *(*language_provider_)() = nullptr;
     esp_event_handler_instance_t instance_any_id_;
     esp_event_handler_instance_t instance_got_ip_;
     esp_timer_handle_t scan_timer_ = nullptr;

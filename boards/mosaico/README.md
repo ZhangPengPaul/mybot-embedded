@@ -39,6 +39,12 @@ Preview processing runs at most once every 120 ms. The sensor clock and system l
 - Tapping the preview briefly draws the companion's gaze toward the touch point. This gesture affects the animation only.
 - The firmware includes [companion.bin](components/board/display/companion.bin). After changing the artwork or UI text, run `python3 scripts/bake_companion.py /path/to/NotoSansSC-Regular.ttf` from the project root and repackage. See [Dependencies](../../DEPENDENCIES.md) for the font and QR code sources.
 
+## Language preferences
+
+English is the default. The settings screen switches languages in place. The device stores the selection in the `language` key of the `screen` NVS namespace, independently of the current bot and Wi-Fi network. If the preference is missing or invalid, it falls back to English.
+
+The [string catalog](../../components/board_api/include/ui_strings.def) pairs each English label with its Simplified Chinese translation. Rebuild the font assets after adding new characters. The captive portal uses the current language when it redirects a phone to the setup page.
+
 ## Audio
 
 Voice and video calls use [board_audio_config.h](components/board/board_audio_config.h). Both request cloud audio processing (`features.cloud_aec`) and AI QoS (`features.ai_qos`). The server's default fast-send multiplier is 2. Agent A uses cloud echo cancellation, noise suppression and automatic gain control. Local ESP-SR echo cancellation is disabled. Agent B stays in manual turn mode.
@@ -55,10 +61,10 @@ The UI favors the most recent activity. For example, a late end-of-thinking even
 
 | Screen label | Display rule |
 | --- | --- |
-| 我在听 · Listening | Idle and active listening share a label to avoid flicker from background noise. |
-| 思考中 · Thinking | Appears after about 170 ms of continuous thinking. |
-| 说话中 · Speaking | When RTM state is unavailable, sustained playback triggers this label after about 160 ms. Pauses shorter than 650 ms keep it visible. |
-| 已静音 · Muted | Appears immediately. Ending the call clears the session state. |
+| Listening · 我在听 | Idle and active listening share a label to avoid flicker from background noise. |
+| Thinking · 思考中 | Appears after about 170 ms of continuous thinking. |
+| Speaking · 说话中 | When RTM state is unavailable, sustained playback triggers this label after about 160 ms. Pauses shorter than 650 ms keep it visible. |
+| Muted · 已静音 | Appears immediately. Ending the call clears the session state. |
 
 ## Display and JPEG diagnostics
 

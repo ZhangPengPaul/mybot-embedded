@@ -51,7 +51,9 @@ enum class WifiEvent {
 struct WifiManagerConfig {
     std::string ap_ssid;               // Optional complete AP SSID
     std::string ssid_prefix = "ESP32"; // AP mode SSID prefix
-    std::string language = "zh-CN";    // Web UI language
+    std::string language = "en-US";    // Web UI fallback
+    // Optional. Read the current UI language when a phone opens the captive portal.
+    const char *(*portal_language)() = nullptr;
 
     // Station mode scan interval with exponential backoff
     int station_scan_min_interval_seconds = 10;  // Initial scan interval (fast retry)

@@ -81,8 +81,8 @@ mask=alpha+(1-alpha)*a2
 peach=mix(rgb([255,154,55]),peach,alpha[...,None])
 buf.extend(rgb565(peach))
 buf.extend(np.rint(mask*255).astype('u1').tobytes())
-# Store only label strings used by the shell and the main lifecycle.
-sources=[out/'companion.c',out/'scene.c',root/'main/main.cpp']
+# Include both languages, even when the build uses the default English UI.
+sources=[root/'components/board_api/include/ui_strings.def',out/'companion.c',out/'scene.c',root/'main/main.cpp']
 charset=set(range(32,127))
 for src in sources:
     for s in re.findall(r'"([^"\n]+)"',src.read_text()):

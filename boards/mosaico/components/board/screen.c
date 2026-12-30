@@ -91,6 +91,11 @@ static pet_ui_t state;
 static lv_obj_t *canvas;
 static lv_image_dsc_t scene;
 static nvs_handle_t preferences;
+// Only the display task touches pet_ui_t. Pairing and Wi-Fi tasks read this snapshot.
+static atomic_int active_language;
+ui_language_t board_language(void) {
+    return (ui_language_t)atomic_load(&active_language);
+}
 static int applied_light = -1;
 static uint32_t paint_at, clock_at, next_second;
 static bool full = true;
@@ -179,7 +184,7 @@ static void perform(pet_event_t ev, uint32_t now) {
         break;
     case PET_STOP:
         push(ACT_STOP);
-        pet_show(&state, UI_STOPPING, "正在结束对话", now);
+        pet_show(&state, UI_STOPPING, ui_text(state.language, TXT_ENDING), now);
         break;
     case PET_WIFI:
         push(ACT_WIFI);
@@ -193,6 +198,14 @@ static void perform(pet_event_t ev, uint32_t now) {
     case PET_VOLUME:
         if (!desk_volume_set(state.volume))
             state.volume = desk_volume();
+        break;
+    case PET_LANGUAGE:
+        atomic_store(&active_language, state.language);
+        if (preferences && nvs_set_u8(preferences, "language", (uint8_t)state.language) == ESP_OK &&
+            nvs_commit(preferences) == ESP_OK)
+            ESP_LOGI("screen", "Saved language=%s", state.language == UI_CHINESE ? "zh-CN" : "en-US");
+        else
+            ESP_LOGW("screen", "Language changed for this boot only");
         break;
     case PET_BRIGHTNESS:
         if (preferences && nvs_set_u8(preferences, "light", (uint8_t)state.light) == ESP_OK)
@@ -358,10 +371,15 @@ bool screen_init(void) {
     layer = heap_caps_malloc(480 * 480 * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!frame_lock || !front || !back || !layer)
         return false;
-    uint8_t light = 82;
-    if (nvs_open("screen", NVS_READWRITE, &preferences) == ESP_OK)
+    uint8_t light = 82, language = UI_ENGLISH;
+    if (nvs_open("screen", NVS_READWRITE, &preferences) == ESP_OK) {
         nvs_get_u8(preferences, "light", &light);
+        if (nvs_get_u8(preferences, "language", &language) != ESP_OK)
+            language = UI_ENGLISH;
+    }
     pet_init(&state, tick(), desk_volume(), light >= 10 && light <= 100 ? light : 82);
+    state.language = ui_language_from_pref(language);
+    atomic_store(&active_language, state.language);
 #ifndef CONFIG_MOSAICO_ROTATE_CCW
     state.landscape = true;
 #endif
@@ -389,7 +407,8 @@ bool screen_init(void) {
     lv_obj_set_pos(canvas, 0, 0);
     lv_obj_set_size(canvas, 480, 480);
     lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_TRANSP, 0);
-    ESP_LOGI("screen", "companion ready, 480x480, preview surfaces 2 x %d", PREVIEW_PIXELS * 2);
+    ESP_LOGI("screen", "companion ready, 480x480, preview surfaces 2 x %d, language=%s",
+             PREVIEW_PIXELS * 2, state.language == UI_CHINESE ? "zh-CN" : "en-US");
     return xTaskCreate(ui_loop, "display", 12288, NULL, 4, NULL) == pdPASS;
 }
 void board_show(screen_state_t state, const char *text) {

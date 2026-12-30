@@ -18,6 +18,12 @@ You can explore the home screen, camera consent prompt, viewfinder and call cont
 
 Open the generated `release/mosaico-preview.html` in a browser. The preview uses the same C state machine and renderer as the device. It simulates audio, video and pairing data and runs offline, without accessing your microphone or camera.
 
+## Display language
+
+The screen starts in **English**. Tap the sliders in the top-right corner of the home screen, then choose **Settings → Language → 简体中文**. Select **English** in the same row to switch back. Changes take effect immediately and survive a restart.
+
+During Wi-Fi setup and pairing, the button in the top right switches languages without changing the QR code or pairing code. The offline preview has the same controls and remembers its own selection in the browser. Set the bot's conversation language separately in Agent Studio.
+
 ## Set up a board
 
 ### 1. Prepare the hardware and services
@@ -44,7 +50,7 @@ Git ignores `sdkconfig.local`, but the firmware contains the configured URL. Lea
 
 **Already built the firmware?** ESP-IDF reuses `build/mosaico/sdkconfig`. Run `./scripts/idf.sh menuconfig`, change **MyBot Agent Studio → HTTPS API base URL**, save and rebuild. Editing the defaults alone leaves the existing configuration in effect.
 
-You can build with the URL empty. The device then displays **请先设置平台 URL** (Set the platform URL first) and cannot pair or start calls until you flash a build with an API address. Pair again when switching to a new service.
+You can build with the URL empty. The device then displays **Set the API URL and rebuild.** Pairing and calls require a build with an API address. Pair again when switching to a new service.
 
 ### 3. Build and test
 
@@ -83,7 +89,7 @@ The port may change after reboot. The application's USB CDC port carries logs. E
 
 1. On first boot, scan the Wi-Fi QR code with your phone or join the `MyBot-xxxxxx` network shown on the screen. Use this open network in a controlled environment. If the setup page does not appear, open `http://192.168.4.1`.
 2. In Agent Studio, add a device and enter the six-digit code shown on the board. The home screen appears once pairing succeeds.
-3. Tap **聊一聊** (Chat) or briefly press the AI button for voice chat. For video, tap **一起看** (Look together), then **同意并开启** (Allow and start). The camera requires fresh consent for each video call.
+3. Tap **Let's chat** (聊一聊) or briefly press the AI button for voice chat. For video, tap **Let's look** (一起看), then **Allow & start** (同意并开启). The camera requires fresh consent for each video call.
 4. Adjust the volume or mute the microphone during the call. **Muting leaves the camera on.** Tap the red hang-up button or press the AI button to end the call.
 
 ## How continuous vision works
@@ -92,9 +98,9 @@ The device joins one RTC channel. **Agent A** handles the conversation. **Agent 
 
 | On-screen label | What it means |
 | --- | --- |
-| 画面已开启 · Camera on | The local preview is available. The device is waiting for the first observation. |
-| 正在看 · Watching | The preview is fresh and the latest heartbeat confirmed that observation is active. |
-| 观察暂缓 · Observation paused | The preview and audio stay on while the device waits for confirmation of new observations. |
+| Camera on · 画面已开启 | The local preview is available. The device is waiting for the first observation. |
+| Watching · 正在看 | The preview is fresh and the latest heartbeat confirmed that observation is active. |
+| Vision paused · 观察暂缓 | The preview and audio stay on while the device waits for confirmation of new observations. |
 
 **Try a memory test.** While the companion tells a story, show two different objects for a few seconds each. Move them out of view and ask which one appeared first. This tests recall of an earlier frame.
 

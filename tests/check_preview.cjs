@@ -11,14 +11,22 @@ new Uint8Array(api.memory.buffer,api.art_ptr(),art.length).set(art);
 let time=1400;
 const change=(page)=>api.change(page,time+=110);
 const touch=(x,y)=>{api.touch(time+=81,1,x,y);return api.touch(time+=90,0,x,y)};
+// Compare the device renderer and WebAssembly in each language, including the selector.
+for(const lang of [0,1]) {
+ for(const page of [4,21]) {
+  api.reset(1400);api.restore_language(lang);api.change(4,1510);
+  if(page===21){api.touch(1700,1,425,45);api.touch(1800,0,425,45)}
+  api.render(2809,48,0,16,28);
+  const fb=Buffer.from(api.memory.buffer,api.screen_ptr(),480*480*2);
+  const name=page+(lang?'-zh':'')+'.rgb';
+  const expected=fs.readFileSync(process.argv[2]+'/'+name);
+  let diff=0; for(let i=0;i<fb.length;i++)diff+=(fb[i]!=expected[i]);
+  console.log("native / WASM RGB565 differing bytes",name,diff,"of",fb.length);
+  assert(diff<800);
+ }
+}
 api.reset(time);
 change(4);
-api.render(2809,48,0,16,28);
-const fb=Buffer.from(api.memory.buffer,api.screen_ptr(),480*480*2);
-const expected=fs.readFileSync(process.argv[2]+'/4.rgb');
-let diff=0; for(let i=0;i<fb.length;i++)diff+=(fb[i]!=expected[i]);
-console.log("native / WASM home RGB565 differing bytes",diff,"of",fb.length);
-assert(diff<800);
 time=3000;
 assert.equal(touch(350,395),0);assert.equal(api.sheet_type(),1);
 assert.equal(touch(340,395),2);
@@ -31,5 +39,22 @@ assert.equal(touch(390,400),3);
 change(10);change(14);change(4);assert.equal(touch(125,396),1);
 change(6);api.render(time+=400,0,70,16,28);
 assert.equal(touch(240,390),3);
-for(let i=0;i<=14;i++){change(i);api.render(time+=500,24,22,16,38);}
+// Exercise the same language control used on the display.
+change(4);
+assert.equal(api.language(),0);
+assert.equal(touch(426,48),0); assert.equal(api.sheet_type(),2);
+assert.equal(touch(132,332),0); // already English
+assert.equal(touch(348,332),9); assert.equal(api.language(),1);
+assert.equal(api.sheet_type(),2);
+assert.equal(touch(54,50),0);assert.equal(api.sheet_type(),0);
+assert.equal(touch(350,390),0);assert.equal(api.sheet_type(),1);
+assert.equal(touch(110,396),0);assert.equal(api.language(),1);
+api.reset(time+=80);api.restore_language(1);change(4);
+assert.equal(api.language(),1);
+touch(426,48);assert.equal(touch(130,332),9);assert.equal(api.language(),0);
+touch(54,50);change(15);
+assert.equal(touch(376,50),9);assert.equal(api.language(),1);
+change(3);assert.equal(touch(376,50),9);assert.equal(api.language(),0);
+api.restore_language(255);assert.equal(api.language(),0);
+for(let i=0;i<=15;i++){change(i);api.render(time+=500,24,22,16,38);}
 console.log("offline preview ready",wasm.length,"bytes",art.length,"bytes");
