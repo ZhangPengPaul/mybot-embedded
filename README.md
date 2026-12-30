@@ -1,46 +1,54 @@
 # mybot-embedded
 
-MyBot 桌面伙伴固件。设备通过 Agent Studio 配对，可以纯语音聊天，也可以在用户确认后开启摄像头，边说边看。
+**English** · [简体中文](README.zh-CN.md)
 
-当前支持 **ESP-Mosaico CoreBoard V1.2（ESP32-S31）**。搭配官方 H2 相机时，屏幕同时显示取景画面和伙伴表情。SC101IOT 已经过实板验证，OV3640 已适配，尚待实板验证。针脚、采集格式和故障排查见 [Mosaico 板级说明](boards/mosaico/README.md)。
+MyBot is a desktop AI companion that can remember what you showed it earlier in a conversation. This repository contains its firmware. Pair the device with Agent Studio for voice chat. When you turn on the camera, the live preview and the companion share the screen.
 
-## 先看交互
+**Supported board** · ESP-Mosaico CoreBoard V1.2 (ESP32-S31). The official H2 camera module with the SC101IOT sensor has been tested on hardware. OV3640 detection is implemented and awaits hardware testing.
 
-不接开发板也可以试用首页、视频授权、取景布局和通话控件。安装 Zig 0.13 和 Python 3 后，在项目根目录运行以下命令。若 Zig 不在 PATH 中，可用环境变量 `ZIG` 指定可执行文件。
+[Try the preview](#try-the-preview) · [Set up a board](#set-up-a-board) · [How continuous vision works](#how-continuous-vision-works) · [Mosaico guide](boards/mosaico/README.md)
+
+## Try the preview
+
+You can explore the home screen, camera consent prompt, viewfinder and call controls without a board. Install Zig 0.13 and Python 3, then run this command from the project root. If Zig is outside your `PATH`, set `ZIG` to its executable path.
 
 ```sh
 ./scripts/preview.sh
 ```
 
-用浏览器打开生成的 `release/mosaico-preview.html`。预览与固件共用 C 状态机和绘制代码，使用模拟的音视频和配对数据，不访问麦克风、摄像头或后端。
+Open the generated `release/mosaico-preview.html` in a browser. The preview uses the same C state machine and renderer as the device. It simulates audio, video and pairing data and runs offline, without accessing your microphone or camera.
 
-## 在开发板上运行
+## Set up a board
 
-### 1. 准备硬件和服务
+### 1. Prepare the hardware and services
 
-- 使用 USB 数据线连接主板。需要视频时，请先关机，再将官方相机接到左侧 H2。
-- 准备可用的 MyBot Server 和 Agent Studio。当前设备使用声网 CN 区域，需要 RTC、RTM 和对话式 AI 服务。设备通过后端领取运行时凭据，无需将项目证书或模型密钥写入固件。
-- 在 Agent Studio 中创建普通级联 Bot。使用「一起看」还需启用视频模态和持续观察，后端需支持设备视频授权、观察心跳和会话回收。当前固件不支持同传、数字人和陪伴模式。
+- Connect the board with a USB data cable. For video, power off the board before attaching the official camera to the H2 connector on the left.
+- Set up MyBot Server and Agent Studio. The current firmware uses Agora's CN region and requires RTC, RTM and Conversational AI. The backend issues runtime credentials, so you can keep the Agora App Certificate and model API keys off the board.
+- Create a bot in Agent Studio using the standard ASR → LLM → TTS cascade. For video, enable both video input and continuous observation. The backend must handle device camera consent, observation heartbeats and session cleanup. The firmware does not support simultaneous interpretation, digital avatars or Agent Studio's Companion mode.
 
-### 2. 配置 API 地址
+### 2. Configure the API address
 
-**首次构建前**，复制 [配置模板](sdkconfig.local.example)，将 `sdkconfig.local` 中的值改为自己的 HTTPS API 根地址。下方域名仅作示例。请包含部署所用的路径前缀，例如 `/api`。
+**Before the first build**, copy the [configuration template](sdkconfig.local.example).
 
 ```sh
 cp sdkconfig.local.example sdkconfig.local
 ```
 
+Edit `sdkconfig.local`. Replace the example below with your deployment's HTTPS API root, including any path prefix such as `/api`.
+
 ```ini
 CONFIG_MYBOT_STUDIO_BASE_URL="https://studio.example.org/api"
 ```
 
-- `sdkconfig.local` 已被 Git 忽略。地址会编入固件，请勿在其中放入账号、密钥、查询参数或片段。地址末尾的斜杠会自动去掉。
-- **已经编译过**时，ESP-IDF 会沿用 `build/mosaico/sdkconfig`。请运行 `./scripts/idf.sh menuconfig`，在 **MyBot Agent Studio → HTTPS API base URL** 中修改，保存后重新编译。只编辑默认值不会覆盖已有配置。
-- 未配置地址时也能编译。设备会显示「请先设置平台 URL」，不发起配对或通话。切换服务地址后，需要在新服务上配对。
+Git ignores `sdkconfig.local`, but the firmware contains the configured URL. Leave credentials, query strings and fragments out of the URL. The build removes trailing slashes.
 
-### 3. 编译与检查
+**Already built the firmware?** ESP-IDF reuses `build/mosaico/sdkconfig`. Run `./scripts/idf.sh menuconfig`, change **MyBot Agent Studio → HTTPS API base URL**, save and rebuild. Editing the defaults alone leaves the existing configuration in effect.
 
-使用带 `esp32s31` 预览支持的 ESP-IDF v6.1.0、RISC-V 工具链、Python 3.10+、CMake、Ninja 和主机 C 编译器。先加载 ESP-IDF 环境，例如 `. "$IDF_PATH/export.sh"`。首次构建会按 [dependencies.lock](dependencies.lock) 获取托管组件。
+You can build with the URL empty. The device then displays **请先设置平台 URL** (Set the platform URL first) and cannot pair or start calls until you flash a build with an API address. Pair again when switching to a new service.
+
+### 3. Build and test
+
+Use ESP-IDF v6.1.0 with preview support for `esp32s31`, the RISC-V toolchain, Python 3.10+, CMake, Ninja and a host C compiler. Activate your ESP-IDF environment, for example with `. "$IDF_PATH/export.sh"`. The first build downloads the managed components pinned in [dependencies.lock](dependencies.lock).
 
 ```sh
 ./scripts/idf.sh build
@@ -49,57 +57,65 @@ CONFIG_MYBOT_STUDIO_BASE_URL="https://studio.example.org/api"
 python3 tests/check_firmware.py
 ```
 
-默认板型为 `mosaico`。脚本在本机已有配套的 `.local/` 工具链时会优先使用它，设置 `USE_SYSTEM_IDF=1` 可使用当前激活的 ESP-IDF。打包脚本生成以下文件和相应的 SHA-256 校验文件。
+The default board is `mosaico`. The scripts prefer a matching toolchain in `.local/` when present. Set `USE_SYSTEM_IDF=1` to use your active ESP-IDF installation. The firmware check reports whether an API address is configured and runs without contacting the service.
 
-| 文件 | 用途 |
+The packaging script produces two images and a SHA-256 checksum file for each.
+
+| Image | When to use it |
 | --- | --- |
-| `release/mosaico-app.bin` | 应用镜像。已确认使用当前分区表和 `ota_0` 启动时，写入地址为 `0x20000` |
-| `release/mosaico.bin` | 从 `0x0` 开始的合并镜像，用于空板初始化 |
+| `release/mosaico-app.bin` | Application update. Write to `0x20000` only after confirming the current partition table and the `ota_0` boot slot. |
+| `release/mosaico.bin` | Full image for a blank board, starting at `0x0`. |
 
-**已配网或绑定的设备请勿直接写入合并镜像**，它会覆盖 NVS 数据区。固件检查会报告是否已配置 API，但不会发出网络请求。
+**Writing the full image overwrites non-volatile storage (NVS), including Wi-Fi and pairing data.** For a board already in use, follow the segmented flashing procedure below.
 
-### 4. 烧录与配对
+### 4. Flash and pair
 
-关机后按住 BOOT 重新开机，约两秒后松开。使用 `python -m serial.tools.list_ports -v` 确认下载端口。以下命令使用 ESP-IDF 的分段烧录，保留当前分区布局中的 NVS，并更新 OTA 初始选择。将端口替换为实际设备的端口。
+Power off the board. Hold **BOOT** while powering it back on, then release it after about two seconds. Run `python -m serial.tools.list_ports -v` to identify the download port.
+
+Replace the example port in each command with the port the board is using at that step. With the supplied partition table, ESP-IDF's segmented flash preserves NVS and updates the initial OTA slot selection.
 
 ```sh
 ./scripts/idf.sh -p /dev/ttyACM0 flash
 ./scripts/idf.sh -p /dev/ttyACM0 monitor
 ```
 
-重启后 USB 端口可能变化。应用的 USB CDC 仅用于日志，烧录前要重新进入下载模式。更多说明见 [板级烧录提示](boards/mosaico/README.md#烧录提示)。
+The port may change after reboot. The application's USB CDC port carries logs. Enter download mode again before flashing. See [Mosaico flashing notes](boards/mosaico/README.md#flashing-notes) for application-only updates.
 
-1. 首次开机时，用手机扫描配网码，或加入屏幕显示的 `MyBot-xxxxxx` 热点。热点为开放网络，请在受控环境中操作。配网页未自动打开时，访问 `http://192.168.4.1`。
-2. 在 Agent Studio 添加设备，输入屏幕上的六位配对码。绑定成功后设备会进入首页。
-3. 点「聊一聊」或短按 AI 键开始纯语音对话。点「一起看」并确认后，设备才会开启相机。每次视频对话都需要重新确认。
-4. 通话时可调节音量或静音。静音只关闭上行音频，摄像头继续工作。点红色挂断键或按 AI 键结束会话。
+1. On first boot, scan the Wi-Fi QR code with your phone or join the `MyBot-xxxxxx` network shown on the screen. Use this open network in a controlled environment. If the setup page does not appear, open `http://192.168.4.1`.
+2. In Agent Studio, add a device and enter the six-digit code shown on the board. The home screen appears once pairing succeeds.
+3. Tap **聊一聊** (Chat) or briefly press the AI button for voice chat. For video, tap **一起看** (Look together), then **同意并开启** (Allow and start). The camera requires fresh consent for each video call.
+4. Adjust the volume or mute the microphone during the call. **Muting leaves the camera on.** Tap the red hang-up button or press the AI button to end the call.
 
-## 持续视觉如何工作
+## How continuous vision works
 
-设备只加入一次 RTC 频道。Agent A 负责对话，Agent B 订阅画面。设备发布首张 JPEG 后开始发送心跳，服务端按约 1 秒的间隔触发观察。Toybox 将本次会话的视觉记忆提供给 A。伙伴的听、想、说状态只跟随 A 的 RTM 消息。
+The device joins one RTC channel. **Agent A** handles the conversation. **Agent B** observes the camera feed while A listens or speaks. Once RTSA accepts the first JPEG, the device starts sending heartbeats. The server triggers observations about once a second. Toybox supplies A with visual memories from the current session. Only A's RTM messages drive the companion's listening, thinking and speaking states.
 
-| 屏幕状态 | 含义 |
+| On-screen label | What it means |
 | --- | --- |
-| 画面已开启 | 本地取景可用，正在等待云端观察结果 |
-| 正在看 | 取景仍在更新，服务端最近一次心跳确认观察正常 |
-| 观察暂缓 | 保留取景和音频，暂时无法确认新的观察结果 |
+| 画面已开启 · Camera on | The local preview is available. The device is waiting for the first observation. |
+| 正在看 · Watching | The preview is fresh and the latest heartbeat confirmed that observation is active. |
+| 观察暂缓 · Observation paused | The preview and audio stay on while the device waits for confirmation of new observations. |
 
-板端不把相机原图写入 Flash。连续 4 秒未成功发送画面，或 12 秒未收到心跳确认，设备会结束视频通话。断网后会重试清理未结束的会话。设备令牌和待清理的会话 ID 保存在按服务地址区分的 NVS 命名空间中。当前配置未开启 Flash 或 NVS 加密。
+**Try a memory test.** While the companion tells a story, show two different objects for a few seconds each. Move them out of view and ask which one appeared first. This tests recall of an earlier frame.
 
-## 工程结构
+The device keeps camera frames out of flash. It ends the video call after 4 seconds without a successful frame upload or 12 seconds without a heartbeat acknowledgment. If the network drops, the device retries session cleanup after reconnecting.
 
-| 路径 | 内容 |
+The device token and any session ID awaiting cleanup live in an NVS namespace specific to the API root. Flash and NVS encryption are disabled in the current configuration.
+
+## Project layout
+
+| Path | Contents |
 | --- | --- |
-| [main/](main/) | 配网、配对、设备 API、对话生命周期、RTSA 和 RTM |
-| [components/board_api/](components/board_api/) | 各板型共用的音频、相机、屏幕和交互接口 |
-| [boards/mosaico/](boards/mosaico/) | 板级驱动、分区、SDK、显示资源与音频配置 |
-| [scripts/](scripts/) | 编译、打包、预览及可选的美术资源生成 |
-| [tests/](tests/) | 协议、界面、视频帧、配置和固件检查 |
+| [main/](main/) | Wi-Fi setup, pairing, device API, session lifecycle, RTSA and RTM |
+| [components/board_api/](components/board_api/) | Shared audio, camera, display and input interfaces |
+| [boards/mosaico/](boards/mosaico/) | Drivers, partition table, SDKs, display assets and audio settings |
+| [scripts/](scripts/) | Build, packaging, preview and optional asset generation |
+| [tests/](tests/) | Protocol, UI, video frame, configuration and firmware checks |
 
-新增板型时，添加 `boards/<name>/board.cmake`、`sdkconfig.defaults`、`components/board` 和匹配目标芯片的 SDK，实现 [board.h](components/board_api/include/board.h)，并提供 `board_audio_config.h`。使用 `MYBOT_BOARD=<name> ./scripts/idf.sh build` 独立构建。
+To add a board, create `board.cmake`, `sdkconfig.defaults` and `components/board` under `boards/<name>/`. Supply the SDKs for the target chip, implement [board.h](components/board_api/include/board.h) and provide `board_audio_config.h`. Build separately with `MYBOT_BOARD=<name> ./scripts/idf.sh build`.
 
-运行 `./tests/check_preview.sh` 可对比原生和 WebAssembly 渲染并测试交互，需要 Node.js 和已生成的预览。固件已附带 `companion.bin`，只有修改界面文字或美术时才需要用 `python3 scripts/bake_companion.py /path/to/NotoSansSC-Regular.ttf` 重新生成。
+To test the browser preview, install Node.js, generate the preview, then run `./tests/check_preview.sh`. This compares native and WebAssembly rendering and exercises the controls. The firmware includes `companion.bin`. If you change the artwork or UI text, regenerate it with `python3 scripts/bake_companion.py /path/to/NotoSansSC-Regular.ttf`.
 
-## 第三方组件
+## Third-party components
 
-SDK、驱动、字体和其他组件的来源见 [DEPENDENCIES.md](DEPENDENCIES.md)。Agora RTSA 有单独的分发条款，AOSL 有附加使用条件。对外分发源码或固件前，请核对 [第三方声明](licenses/THIRD_PARTY_NOTICES.md) 和 [AOSL 许可](boards/mosaico/components/aosl/LICENSE)。
+See [Dependencies](DEPENDENCIES.md) for the sources of the SDKs, drivers and fonts. Agora RTSA has separate distribution terms. AOSL has additional conditions of use. Review the [third-party notices](licenses/THIRD_PARTY_NOTICES.md) and the [AOSL license](boards/mosaico/components/aosl/LICENSE) before distributing source code or firmware.
